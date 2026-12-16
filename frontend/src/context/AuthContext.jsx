@@ -8,14 +8,31 @@ export function AuthProvider({ children }) {
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
-        // Check if token and stored user exist on refresh
-        const token = localStorage.getItem('token');
-        const storedUser = localStorage.getItem('user');
-
-        if (token && storedUser) {
-            setUser(JSON.parse(storedUser));
-        }
-        setLoading(false);
+        const restore = () => {
+            try {
+                const token = localStorage.getItem('token');
+                const storedUser = JSON.parse(localStorage.getItem('user') || 'null');
+                const payload = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : null;
+                if (!payload || !storedUser || payload.exp * 1000 <= Date.now() || payload.id !== storedUser.id || payload.role !== storedUser.role || !Number.isFinite(payload.exp)) {
+                    throw new Error('No valid session');
+                }
+                setUser(storedUser);
+            } catch {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                setUser(null);
+            }
+            setLoading(false);
+        };
+        restore();
+        window.addEventListener('devgear:session-expired', restore);
+        window.addEventListener('storage', restore);
+        const timer = setInterval(restore, 30000);
+        return () => {
+            clearInterval(timer);
+            window.removeEventListener('devgear:session-expired', restore);
+            window.removeEventListener('storage', restore);
+        };
     }, []);
 
     const login = async (email, password) => {

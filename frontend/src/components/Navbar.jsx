@@ -31,10 +31,10 @@ export default function Navbar() {
 
           {user ? (
             <>
-              <Link to="/admin" className="flex items-center gap-1 hover:text-primary font-medium transition-colors">
+              {user.role === "admin" ? <Link to="/admin" className="flex items-center gap-1 hover:text-primary font-medium transition-colors">
                 <LayoutDashboard className="w-4 h-4" />
                 Admin
-              </Link>
+              </Link> : <span className="text-sm font-medium truncate max-w-24">Hi, {user.name}</span>}
               <button onClick={logout} className="flex items-center gap-1 text-destructive font-medium hover:opacity-80">
                 <LogOut className="w-4 h-4" /> Logout
               </button>

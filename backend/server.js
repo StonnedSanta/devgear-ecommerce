@@ -12,7 +12,8 @@ import Order from './models/Order.js';
 
 import {
   verifyToken,
-  verifyAdmin
+  verifyAdmin,
+  verifyBuyer
 } from './middleware/auth.js';
 
 import authRoutes from './routes/auth.js';
@@ -529,7 +530,10 @@ const createOrderWithStock = async ({
 };
 
 // Create a normal order (used for COD).
-app.post('/api/orders', async (req, res) => {
+app.post('/api/orders', 
+    verifyToken,
+    verifyBuyer,
+    async (req, res) => {
   try {
     const createdOrder = await createOrderWithStock(req.body);
 
@@ -548,7 +552,10 @@ app.post('/api/orders', async (req, res) => {
 
 // Create a Razorpay payment order.
 // Product prices must be stored in INR for this integration.
-app.post('/api/payments/create-order', async (req, res) => {
+app.post('/api/payments/create-order', 
+    verifyToken,
+    verifyBuyer,
+    async (req, res) => {
   try {
     if (!razorpay) {
       return res.status(500).json({
@@ -648,7 +655,10 @@ app.post('/api/payments/create-order', async (req, res) => {
 
 // Verify Razorpay payment, then create the real DevGear order
 // and deduct stock only after signature verification succeeds.
-app.post('/api/payments/verify', async (req, res) => {
+app.post('/api/payments/verify', 
+    verifyToken,
+    verifyBuyer,
+    async (req, res) => {
   try {
     if (!razorpayKeySecret) {
       return res.status(500).json({
