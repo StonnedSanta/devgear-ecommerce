@@ -11,6 +11,7 @@ import Home from './pages/Home';
 import ProductDetails from './pages/ProductDetails';
 import Cart from './pages/Cart';
 import Login from './pages/Login';
+import Register from './pages/Register';
 import Checkout from './pages/Checkout';
 import AdminDashboard from './pages/AdminDashboard';
 import PrivacyPolicy from './pages/PrivacyPolicy';
@@ -40,10 +41,11 @@ export default function App() {
                 <Route path="/cart" element={<Cart />} />
 
                 <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
 
                 <Route
                   path="/checkout"
-                  element={<Checkout />}
+                  element={<ProtectedRoute role="buyer"><Checkout /></ProtectedRoute>}
                 />
 
                 <Route
@@ -55,7 +57,7 @@ export default function App() {
                 <Route
                   path="/admin"
                   element={
-                    <ProtectedRoute>
+                    <ProtectedRoute role="admin">
                       <AdminDashboard />
                     </ProtectedRoute>
                   }

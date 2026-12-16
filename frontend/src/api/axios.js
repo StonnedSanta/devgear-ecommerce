@@ -17,4 +17,15 @@ API.interceptors.request.use((config) => {
     return config;
 });
 
+API.interceptors.response.use(response => response, error => {
+    const sent = error.config?.headers?.Authorization;
+    const current = localStorage.getItem('token');
+    if (error.response?.status === 401 && current && sent === `Bearer ${current}` && !error.config?.url?.startsWith('/auth/')) {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.dispatchEvent(new Event('devgear:session-expired'));
+    }
+    return Promise.reject(error);
+});
+
 export default API;

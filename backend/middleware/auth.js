@@ -47,3 +47,13 @@ export const verifyAdmin = (req, res, next) => {
     message: 'Access denied. Admin role required.'
   });
 };
+
+export const verifyBuyer = (req, res, next) => {
+  if (req.user && req.user.role === 'buyer') {
+    return next();
+  }
+
+  return res.status(403).json({
+    message: 'Access denied. Buyer role required.'
+  });
+};

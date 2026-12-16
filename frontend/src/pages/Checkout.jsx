@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
 import API from '../api/axios';
 
@@ -28,6 +29,7 @@ const formatCurrency = (amount) => {
 // Checkout Component
 
 export default function Checkout() {
+    const { user } = useAuth();
     const {
         cart,
         totalPrice,
@@ -41,8 +43,8 @@ export default function Checkout() {
     const [paymentMethod, setPaymentMethod] = useState('COD');
 
     const [shippingInfo, setShippingInfo] = useState({
-        fullName: '',
-        email: '',
+        fullName: user?.name || '',
+        email: user?.email || '',
         address: '',
         city: '',
         postalCode: '',
