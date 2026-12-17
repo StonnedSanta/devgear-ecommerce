@@ -1,58 +1,118 @@
-import { createContext, useContext, useState, useEffect } from 'react';
+import {
+    createContext,
+    useContext,
+    useState,
+    useEffect,
+    useRef
+} from 'react';
+
 import API from '../api/axios';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
+
     const [user, setUser] = useState(null);
     const [loading, setLoading] = useState(true);
+    const revision = useRef(0);
 
     useEffect(() => {
-        const restore = () => {
+
+        // Remove legacy authentication data
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        sessionStorage.removeItem('token');
+        sessionStorage.removeItem('user');
+
+        let active = true;
+
+        const restoreSession = async () => {
+            const requestRevision = ++revision.current;
+
             try {
-                const token = localStorage.getItem('token');
-                const storedUser = JSON.parse(localStorage.getItem('user') || 'null');
-                const payload = token ? JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))) : null;
-                if (!payload || !storedUser || payload.exp * 1000 <= Date.now() || payload.id !== storedUser.id || payload.role !== storedUser.role || !Number.isFinite(payload.exp)) {
-                    throw new Error('No valid session');
+                const response = await API.get('/auth/me');
+
+                if (active && requestRevision === revision.current) {
+                    setUser(response.data.user);
                 }
-                setUser(storedUser);
-            } catch {
-                localStorage.removeItem('token');
-                localStorage.removeItem('user');
-                setUser(null);
+
+            } catch (error) {
+                if (
+                    active &&
+                    requestRevision === revision.current &&
+                    error.response?.status === 401
+                ) {
+                    setUser(null);
+                }
+
+            } finally {
+                if (active) {
+                    setLoading(false);
+                }
             }
-            setLoading(false);
         };
-        restore();
-        window.addEventListener('devgear:session-expired', restore);
-        window.addEventListener('storage', restore);
-        const timer = setInterval(restore, 30000);
+
+        const handleSessionExpired = () => {
+            revision.current++;
+            setUser(null);
+        };
+
+        restoreSession();
+
+        window.addEventListener(
+            'devgear:session-expired',
+            handleSessionExpired
+        );
+
+        window.addEventListener('focus', restoreSession);
+
         return () => {
-            clearInterval(timer);
-            window.removeEventListener('devgear:session-expired', restore);
-            window.removeEventListener('storage', restore);
+            active = false;
+
+            window.removeEventListener(
+                'devgear:session-expired',
+                handleSessionExpired
+            );
+
+            window.removeEventListener('focus', restoreSession);
         };
+
     }, []);
 
     const login = async (email, password) => {
-        const res = await API.post('/auth/login', { email, password });
-        const { token, user: userData } = res.data;
 
-        localStorage.setItem('token', token);
-        localStorage.setItem('user', JSON.stringify(userData));
+        const response = await API.post('/auth/login', {
+            email,
+            password
+        });
+
+        const userData = response.data.user;
+
+        revision.current++;
+
         setUser(userData);
+
         return userData;
     };
 
-    const logout = () => {
-        localStorage.removeItem('token');
-        localStorage.removeItem('user');
+    const logout = async () => {
+
+        await API.post('/auth/logout');
+
+        revision.current++;
+
         setUser(null);
     };
 
     return (
-        <AuthContext.Provider value={{ user, login, logout, loading }}>
+        <AuthContext.Provider
+            value={{
+                user,
+                login,
+                logout,
+                loading
+            }}
+        >
             {!loading && children}
         </AuthContext.Provider>
     );

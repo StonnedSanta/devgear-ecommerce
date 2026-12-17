@@ -1,59 +1,87 @@
+
 import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
 
 const JWT_SECRET = process.env.JWT_SECRET;
+const isProduction = process.env.NODE_ENV === 'production';
 
 if (!JWT_SECRET) {
-  throw new Error(
-    'JWT_SECRET is not configured. Add it to your environment variables.'
-  );
+    throw new Error('JWT_SECRET is not configured');
 }
 
-export const verifyToken = (req, res, next) => {
-  const authHeader = req.headers.authorization;
+export const SESSION_COOKIE = isProduction
+    ? '__Host-devgear_session'
+    : 'devgear_session';
 
-  if (!authHeader || !authHeader.startsWith('Bearer ')) {
-    return res.status(401).json({
-      message: 'Access denied. Token missing or malformed.'
-    });
-  }
+export const COOKIE_OPTIONS = {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: 'lax',
+    path: '/'
+};
 
-  const token = authHeader.split(' ')[1];
+export const verifyToken = async (req, res, next) => {
+    const token = req.cookies?.[SESSION_COOKIE];
 
-  if (!token) {
-    return res.status(401).json({
-      message: 'Access denied. Token missing.'
-    });
-  }
+    if (!token) {
+        return res.status(401).json({
+            message: 'Please log in first.'
+        });
+    }
 
-  try {
-    const decoded = jwt.verify(token, JWT_SECRET);
+    let decoded;
 
-    req.user = decoded;
+    try {
+        decoded = jwt.verify(token, JWT_SECRET, {
+            algorithms: ['HS256']
+        });
+    } catch {
+        return res.status(401).json({
+            message: 'Invalid or expired session.'
+        });
+    }
 
-    next();
-  } catch (err) {
-    return res.status(401).json({
-      message: 'Invalid or expired token.'
-    });
-  }
+    try {
+        const user = await User.findById(decoded.id)
+            .select('name email role');
+
+        if (!user) {
+            return res.status(401).json({
+                message: 'User no longer exists.'
+            });
+        }
+
+        req.user = {
+            id: user._id.toString(),
+            name: user.name,
+            email: user.email,
+            role: user.role
+        };
+
+        next();
+    } catch (error) {
+        return res.status(500).json({
+            message: 'Unable to authenticate user.'
+        });
+    }
 };
 
 export const verifyAdmin = (req, res, next) => {
-  if (req.user && req.user.role === 'admin') {
-    return next();
-  }
+    if (req.user?.role === 'admin') {
+        return next();
+    }
 
-  return res.status(403).json({
-    message: 'Access denied. Admin role required.'
-  });
+    return res.status(403).json({
+        message: 'Admin role required.'
+    });
 };
 
 export const verifyBuyer = (req, res, next) => {
-  if (req.user && req.user.role === 'buyer') {
-    return next();
-  }
+    if (req.user?.role === 'buyer') {
+        return next();
+    }
 
-  return res.status(403).json({
-    message: 'Access denied. Buyer role required.'
-  });
+    return res.status(403).json({
+        message: 'Buyer role required.'
+    });
 };
