@@ -2,6 +2,11 @@ import express from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
+import {
+    verifyToken,
+    SESSION_COOKIE,
+    COOKIE_OPTIONS
+} from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -129,9 +134,12 @@ router.post('/login', async (req, res) => {
             },
             JWT_SECRET,
             {
+                algorithm: 'HS256',
                 expiresIn: '1d'
             }
         );
+
+        res.cookie(SESSION_COOKIE, token, COOKIE_OPTIONS);
 
         return res.json({
             token,
@@ -142,6 +150,7 @@ router.post('/login', async (req, res) => {
                 role: user.role
             }
         });
+
     } catch (err) {
         console.error('Login error:', err);
 
@@ -149,6 +158,20 @@ router.post('/login', async (req, res) => {
             message: 'Unable to log in'
         });
     }
+});
+
+router.get('/me', verifyToken, (req, res) => {
+    return res.json({
+        user: req.user
+    });
+});
+
+router.post('/logout', (req, res) => {
+    res.clearCookie(SESSION_COOKIE, COOKIE_OPTIONS);
+
+    return res.json({
+        message: 'Logged out successfully'
+    });
 });
 
 export default router;

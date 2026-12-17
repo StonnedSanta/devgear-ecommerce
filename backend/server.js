@@ -1,9 +1,9 @@
-
 import 'dotenv/config';
 
 import express from 'express';
 import mongoose from 'mongoose';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import crypto from 'node:crypto';
 import Razorpay from 'razorpay';
 
@@ -19,6 +19,16 @@ import {
 import authRoutes from './routes/auth.js';
 
 const app = express();
+
+const allowedOrigins = [
+    process.env.FRONTEND_URL,
+    ...(process.env.NODE_ENV !== 'production'
+        ? [
+            'http://localhost:5173',
+            'http://localhost:3000'
+        ]
+        : [])
+].filter(Boolean);
 
 // CONFIGURATION
 
@@ -52,43 +62,44 @@ if (!MONGO_URI) {
 
 // CORS CONFIGURATION
 
-const allowedOrigins = [
-  process.env.FRONTEND_URL,
-  'http://localhost:5173',
-  'http://localhost:3000'
-].filter(Boolean);
-
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      // Allow requests from tools such as Postman and curl.
-      if (!origin) {
-        return callback(null, true);
-      }
-
-      if (allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
-
-      console.warn(
-        `Blocked CORS origin: ${origin}`
-      );
-
-      return callback(
-        new Error('CORS origin is not allowed')
-      );
-    },
-    credentials: true
-  })
+    express.json({
+        limit: '1mb'
+    })
 );
 
-// GLOBAL MIDDLEWARE
+// Parse incoming cookies
+app.use(cookieParser());
 
-app.use(
-  express.json({
-    limit: '1mb'
-  })
-);
+// CSRF protection and API cache control
+app.use('/api', (req, res, next) => {
+
+    res.set('Cache-Control', 'no-store');
+
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) {
+        return next();
+    }
+
+    let origin = req.get('Origin');
+
+    if (!origin && req.get('Referer')) {
+        try {
+            origin = new URL(req.get('Referer')).origin;
+        } catch {
+            return res.status(403).json({
+                message: 'Invalid request origin.'
+            });
+        }
+    }
+
+    if (!origin || !allowedOrigins.includes(origin)) {
+        return res.status(403).json({
+            message: 'Untrusted request origin.'
+        });
+    }
+
+    next();
+});
 
 // HELPER FUNCTIONS
 

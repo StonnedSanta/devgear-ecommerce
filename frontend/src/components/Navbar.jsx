@@ -35,7 +35,13 @@ export default function Navbar() {
                 <LayoutDashboard className="w-4 h-4" />
                 Admin
               </Link> : <span className="text-sm font-medium truncate max-w-24">Hi, {user.name}</span>}
-              <button onClick={logout} className="flex items-center gap-1 text-destructive font-medium hover:opacity-80">
+              <button onClick={async () => {
+                  try {
+                      await logout();
+                  } catch {
+                      alert('Logout failed. Please try again.');
+                  }
+              }} className="flex items-center gap-1 text-destructive font-medium hover:opacity-80">
                 <LogOut className="w-4 h-4" /> Logout
               </button>
             </>
